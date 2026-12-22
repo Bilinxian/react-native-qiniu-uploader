@@ -15,5 +15,19 @@
   "bugs": {
     "url": "https://github.com/Bilinxian/react-native-qiniu-uploader/issues"
   },
-  "homepage": "https://github.com/Bilinxian/react-native-qiniu-uploader#readme"
+  "homepage": "https://github.com/Bilinxian/react-native-qiniu-uploader#readme",
+  "types": "index.ts",
+  "codegenConfig": {
+    "name": "RNQiniuSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "cn.cainiaoshicai.qiniu"
+    },
+    "ios": {
+      "modulesProvider": {
+        "Qiniu": "RCTQiniu"
+      }
+    }
+  }
 }

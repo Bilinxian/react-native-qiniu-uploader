@@ -1,13 +1,16 @@
 package cn.cainiaoshicai.qiniu;
 
-import com.facebook.react.ReactPackage;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.facebook.react.BaseReactPackage;
 import com.facebook.react.bridge.NativeModule;
 import com.facebook.react.bridge.ReactApplicationContext;
-import com.facebook.react.uimanager.ViewManager;
+import com.facebook.react.module.model.ReactModuleInfo;
+import com.facebook.react.module.model.ReactModuleInfoProvider;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * QiniuPackage
@@ -17,18 +20,31 @@ import java.util.List;
  * @createDate 2018/4/20
  * @lastUpdate 2018/4/20
  */
-public class QiniuPackage implements ReactPackage {
+public class QiniuPackage extends BaseReactPackage {
 
+    @Nullable
     @Override
-    public List<NativeModule> createNativeModules(ReactApplicationContext reactContext) {
-        return Arrays.asList(new NativeModule[]{
-                new QiniuModule(reactContext),
-        });
+    public NativeModule getModule(@NonNull String name, @NonNull ReactApplicationContext reactContext) {
+        if (QiniuModule.NAME.equals(name)) {
+            return new QiniuModule(reactContext);
+        }
+        return null;
     }
 
+    @NonNull
     @Override
-    public List<ViewManager> createViewManagers(ReactApplicationContext reactContext) {
-        return Collections.emptyList();
+    public ReactModuleInfoProvider getReactModuleInfoProvider() {
+        return () -> {
+            Map<String, ReactModuleInfo> map = new HashMap<>();
+            map.put(QiniuModule.NAME, new ReactModuleInfo(
+                    QiniuModule.NAME,
+                    QiniuModule.NAME,
+                    false, // canOverrideExistingModule
+                    false, // needsEagerInit
+                    false, // isCxxModule
+                    true   // isTurboModule
+            ));
+            return map;
+        };
     }
-
 }

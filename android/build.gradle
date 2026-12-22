@@ -1,42 +1,30 @@
-buildscript {
-    repositories {
-        mavenCentral()
-        google()
-    }
-
-    dependencies {
-        classpath "com.android.tools.build:gradle:7.2.1"
-    }
-}
-
 apply plugin: 'com.android.library'
+apply plugin: 'com.facebook.react'
 
 def safeExtGet(prop, fallback) {
     rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
 }
 
 android {
-    compileSdkVersion safeExtGet('compileSdkVersion', 31)
+    compileSdkVersion safeExtGet('compileSdkVersion', 35)
     namespace "cn.cainiaoshicai.qiniu"
     defaultConfig {
-        minSdkVersion safeExtGet('minSdkVersion', 21)
-        targetSdkVersion safeExtGet('targetSdkVersion', 31)
+        minSdkVersion safeExtGet('minSdkVersion', 24)
+        targetSdkVersion safeExtGet('targetSdkVersion', 35)
 
         versionCode 2
         versionName "1.1"
     }
 }
 
-repositories {
-    mavenCentral()
-    google()
-    maven {
-        // All of React Native (JS, Obj-C sources, Android binaries) is installed from npm
-        url "$rootDir/../node_modules/react-native/android"
-    }
-}
-
 dependencies {
   implementation "com.facebook.react:react-native:+"
   implementation 'com.qiniu:qiniu-android-sdk:8.7.+'
+}
+
+react {
+    jsRootDir = file("../src/")
+    // 须与 package.json codegenConfig.name 一致
+    libraryName = "RNQiniuSpec"
+    codegenJavaPackageName = "cn.cainiaoshicai.qiniu"
 }

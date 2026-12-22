@@ -1,11 +1,10 @@
-import {NativeEventEmitter, EmitterSubscription} from 'react-native';
+import {DeviceEventEmitter, EventSubscription, Platform} from 'react-native';
 
-import Qiniu from './src/index'
-import {uploadParams, onNativeEvent, onEvent} from './src/type'
+import Qiniu, {uploadParams, onNativeEvent, onEvent} from './src/NativeQiniu'
 
-const qnEmitter = new NativeEventEmitter(Qiniu);
+export type {uploadParams, onNativeEvent, onEvent}
 
-let listener: EmitterSubscription | undefined;
+let listener: EventSubscription | undefined;
 
 export const QNEngine = {
 
@@ -16,30 +15,34 @@ export const QNEngine = {
     }
     return Qiniu.startTask(uploadParams)
   },
-  resumeTask() {
-    Qiniu.resumeTask()
+  resumeTask(taskId: string) {
+    Qiniu.resumeTask(taskId)
   },
-  pauseTask() {
-    Qiniu.pauseTask()
+  pauseTask(taskId: string) {
+    Qiniu.pauseTask(taskId)
   },
   eventEmitter({onComplete, onError, onProgress}: onEvent) {
     this.removeEmitter();
-    listener = qnEmitter.addListener('qiniuEvent', (event: onNativeEvent) => {
-        switch (event.type) {
-          case 'onProgress':
-            onProgress && onProgress(event)
-            break
-          case 'onError':
-            onError && onError(event)
-            break
-          case 'onComplete':
-            onComplete && onComplete(event)
-            break
-        }
+    const handler = (event: onNativeEvent) => {
+      switch (event.type) {
+        case 'onProgress':
+          onProgress && onProgress(event)
+          break
+        case 'onError':
+          onError && onError(event)
+          break
+        case 'onComplete':
+          onComplete && onComplete(event)
+          break
       }
-    );
+    }
+    // harmony 端 ArkTS TurboModule 仍通过 emitDeviceEvent('qiniuEvent') 发送事件
+    listener = (Platform.OS as string) === 'harmony'
+      ? DeviceEventEmitter.addListener('qiniuEvent', handler)
+      : Qiniu.onQiniuEvent(event => handler(event as onNativeEvent));
   },
   removeEmitter() {
     listener?.remove();
+    listener = undefined;
   }
 };

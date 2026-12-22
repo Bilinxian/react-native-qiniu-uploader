@@ -32,7 +32,6 @@
 
 @property (nonatomic, strong) QNUploadManager *upManager;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UploadTask *> *taskMap;
-@property (nonatomic, assign) BOOL hasListener;
 
 @end
 
@@ -54,29 +53,27 @@
 
 RCT_EXPORT_MODULE();
 
-- (void)startObserving
+- (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
+    (const facebook::react::ObjCTurboModule::InitParams &)params
 {
-    _hasListener = YES;
-}
-
-- (void)stopObserving
-{
-    _hasListener = NO;
+  return std::make_shared<facebook::react::NativeQiniuSpecJSI>(params);
 }
 
 #pragma mark start upload file
-RCT_EXPORT_METHOD(startTask:(NSDictionary *)options resolve:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-    NSString *taskId = options[@"id"];
-    NSString *filePath = options[@"filePath"];
-    NSString *upKey = options[@"upKey"];
-    NSString *upToken = options[@"upToken"];
-    NSNumber *isAsyncTask = options[@"isAsyncTask"] ?: @0;
+- (void)startTask:(JS::NativeQiniu::uploadParams &)params
+          resolve:(RCTPromiseResolveBlock)resolve
+           reject:(RCTPromiseRejectBlock)reject {
+    NSString *taskId = params.id_();
+    NSString *filePath = params.filePath();
+    NSString *upKey = params.upKey();
+    NSString *upToken = params.upToken();
+    BOOL isAsyncTask = params.isAsyncTask().value_or(false);
 
     UploadTask *task = [[UploadTask alloc] initWithId:taskId filePath:filePath upKey:upKey upToken:upToken];
     self.taskMap[taskId] = task;
 
     if ([self checkParams:task]) {
-        if ([isAsyncTask intValue] == 1) {
+        if (isAsyncTask) {
             [self uploadTask:task resolve:resolve rejecter:reject];
         } else {
             [self uploadTask:task resolve:nil rejecter:nil];
@@ -88,7 +85,7 @@ RCT_EXPORT_METHOD(startTask:(NSDictionary *)options resolve:(RCTPromiseResolveBl
 }
 
 #pragma mark resume upload task
-RCT_EXPORT_METHOD(resumeTask:(NSString *)taskId) {
+- (void)resumeTask:(NSString *)taskId {
     UploadTask *task = self.taskMap[taskId];
     if (task) {
         task.isPaused = NO;
@@ -97,16 +94,11 @@ RCT_EXPORT_METHOD(resumeTask:(NSString *)taskId) {
 }
 
 #pragma mark pause upload task
-RCT_EXPORT_METHOD(pauseTask:(NSString *)taskId) {
+- (void)pauseTask:(NSString *)taskId {
     UploadTask *task = self.taskMap[taskId];
     if (task) {
         task.isPaused = YES;
     }
-}
-
-#pragma mark remove upload task
-RCT_EXPORT_METHOD(removeTask:(NSString *)taskId) {
-    [self.taskMap removeObjectForKey:taskId];
 }
 
 /**
@@ -154,12 +146,12 @@ RCT_EXPORT_METHOD(removeTask:(NSString *)taskId) {
 }
 
 - (void)uploadTask:(UploadTask *)task resolve:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject {
-    __weak typeof(self) weakSelf = self;
+    __weak __typeof(self) weakSelf = self;
     __weak UploadTask *weakTask = task;
 
     QNUploadOption *uploadOption = [[QNUploadOption alloc] initWithMime:nil
                                                       progressHandler:^(NSString *key, float percent) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
         __strong UploadTask *strongTask = weakTask;
         NSString *per = [NSString stringWithFormat:@"%.2f", percent];
         [strongSelf commentEvent:onProgress taskId:strongTask.taskId code:kSuccess msg:key percent:per];
@@ -176,7 +168,7 @@ RCT_EXPORT_METHOD(removeTask:(NSString *)taskId) {
     }
 
     [self.upManager putFile:task.filePath key:task.upKey token:task.upToken complete:^(QNResponseInfo *info, NSString *key, NSDictionary *resp) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
         __strong UploadTask *strongTask = weakTask;
 
         if (info.isOK) {
@@ -200,10 +192,6 @@ RCT_EXPORT_METHOD(removeTask:(NSString *)taskId) {
 }
 
 #pragma mark - native to js event method
-- (NSArray<NSString *> *)supportedEvents {
-    return @[qiniuEvent];
-}
-
 - (void)commentEvent:(NSString *)type taskId:(NSString *)taskId code:(int)code msg:(NSString *)msg percent:(NSString *)percent {
     NSMutableDictionary *params = @{}.mutableCopy;
     params[kType] = type;
@@ -212,10 +200,9 @@ RCT_EXPORT_METHOD(removeTask:(NSString *)taskId) {
     params[kTaskId] = taskId;
     params[kPercent] = percent;
 
-    NSLog(@"返回commentEvent: %@", params);
-
-    if (_hasListener) {
-        [self sendEventWithName:qiniuEvent body:params];
+    // JS 未订阅前 _eventEmitterCallback 为空，直接丢弃事件
+    if (_eventEmitterCallback) {
+        [self emitOnQiniuEvent:params];
     }
 }
 

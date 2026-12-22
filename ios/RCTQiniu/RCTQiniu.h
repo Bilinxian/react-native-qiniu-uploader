@@ -1,7 +1,6 @@
-#import <React/RCTBridgeModule.h>
-#import <React/RCTEventEmitter.h>
+#import <RNQiniuSpec/RNQiniuSpec.h>
 #import <QiniuSDK.h>
 #import "ConstHeader.h"
 
-@interface RCTQiniu : RCTEventEmitter<RCTBridgeModule>
+@interface RCTQiniu : NativeQiniuSpecBase <NativeQiniuSpec>
 @end

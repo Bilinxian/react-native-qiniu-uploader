@@ -6,7 +6,6 @@ import static cn.cainiaoshicai.qiniu.utils.AppConstant.ON_COMPLETE;
 import static cn.cainiaoshicai.qiniu.utils.AppConstant.ON_ERROR;
 import static cn.cainiaoshicai.qiniu.utils.AppConstant.ON_PROGRESS;
 import static cn.cainiaoshicai.qiniu.utils.AppConstant.PERCENT;
-import static cn.cainiaoshicai.qiniu.utils.AppConstant.QN_EVENT;
 import static cn.cainiaoshicai.qiniu.utils.AppConstant.TASK_ID;
 import static cn.cainiaoshicai.qiniu.utils.AppConstant.TYPE;
 import static cn.cainiaoshicai.qiniu.utils.AppConstant.kFail;
@@ -19,12 +18,8 @@ import java.util.Map;
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
-import com.facebook.react.bridge.ReactContext;
-import com.facebook.react.bridge.ReactContextBaseJavaModule;
-import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.WritableMap;
-import com.facebook.react.modules.core.DeviceEventManagerModule;
 import com.qiniu.android.common.AutoZone;
 import com.qiniu.android.storage.Configuration;
 import com.qiniu.android.storage.FileRecorder;
@@ -41,13 +36,11 @@ import android.annotation.SuppressLint;
 import android.net.Uri;
 import android.text.TextUtils;
 
-import androidx.annotation.Nullable;
-
 import cn.cainiaoshicai.qiniu.interfacev1.IQNEngineEventHandler;
 import cn.cainiaoshicai.qiniu.utils.ContentUriUtil;
 import cn.cainiaoshicai.qiniu.utils.FileUtil;
 
-public class QiniuModule extends ReactContextBaseJavaModule implements IQNEngineEventHandler {
+public class QiniuModule extends NativeQiniuSpec implements IQNEngineEventHandler {
 
     private String TAG = this.getClass().getSimpleName();
     private final ReactApplicationContext context;
@@ -70,17 +63,12 @@ public class QiniuModule extends ReactContextBaseJavaModule implements IQNEngine
         this.uploadManager = new UploadManager(config());
     }
 
-    @Override
-    public String getName() {
-        return "RCTQiniu";
-    }
-
     /**
      * 设置待上传文件的参数
      *
      * @param options 上传数据的可选参数
      */
-    @ReactMethod
+    @Override
     public void startTask(final ReadableMap options, Promise promise) {
         String id = options.getString("id");
         String filePath = options.getString("filePath");
@@ -106,7 +94,7 @@ public class QiniuModule extends ReactContextBaseJavaModule implements IQNEngine
         }
     }
 
-    @ReactMethod
+    @Override
     public void resumeTask(String taskId) {
         UploadTask task = taskMap.get(taskId);
         if (task != null) {
@@ -115,17 +103,12 @@ public class QiniuModule extends ReactContextBaseJavaModule implements IQNEngine
         }
     }
 
-    @ReactMethod
+    @Override
     public void pauseTask(String taskId) {
         UploadTask task = taskMap.get(taskId);
         if (task != null) {
             task.setPaused(true);
         }
-    }
-
-    @ReactMethod
-    public void removeTask(String taskId) {
-        taskMap.remove(taskId);
     }
 
     private Configuration config() {
@@ -253,26 +236,12 @@ public class QiniuModule extends ReactContextBaseJavaModule implements IQNEngine
         };
     }
 
-    @ReactMethod
-    public void addListener(String eventName) {
-        // Keep: Required for RN built in Event Emitter Calls.
-    }
-
-    @ReactMethod
-    public void removeListeners(Integer count) {
-        // Keep: Required for RN built in Event Emitter Calls.
-    }
-
     private void commonEvent(WritableMap map) {
-        sendEvent(getReactApplicationContext(), QN_EVENT, map);
-    }
-
-    private void sendEvent(ReactContext reactContext,
-                           String eventName,
-                           @Nullable WritableMap params) {
-        reactContext
-                .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
-                .emit(eventName, params);
+        // JS 未订阅前 mEventEmitterCallback 为空，直接丢弃事件
+        if (mEventEmitterCallback == null) {
+            return;
+        }
+        emitOnQiniuEvent(map);
     }
 
     // 包装方法：发送进度事件（带taskId）
